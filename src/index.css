@@ -1,0 +1,326 @@
+@import "tailwindcss";
+
+/* Enable class-based dark mode */
+@custom-variant dark (&:where(.dark, .dark *));
+
+@theme {
+    --font-sans: "Inter", ui-sans-serif, system-ui, -apple-system, "Segoe UI", Roboto, sans-serif;
+
+    --animate-fade-in: fade-in 0.2s ease-out both;
+    --animate-pop-in: pop-in 0.18s cubic-bezier(0.2, 0.9, 0.3, 1.2) both;
+    --animate-slide-in: slide-in 0.22s ease-out both;
+    --animate-ping-slow: ping 2s cubic-bezier(0, 0, 0.2, 1) infinite;
+    --animate-ping-slower: ping 2.6s cubic-bezier(0, 0, 0.2, 1) 0.4s infinite;
+    --animate-wiggle: wiggle 1.2s ease-in-out infinite;
+    --animate-loader: loader 1s ease-in-out infinite;
+
+    @keyframes fade-in {
+        from { opacity: 0; }
+        to { opacity: 1; }
+    }
+
+    @keyframes pop-in {
+        from { opacity: 0; transform: scale(0.96) translateY(4px); }
+        to { opacity: 1; transform: scale(1) translateY(0); }
+    }
+
+    @keyframes slide-in {
+        from { opacity: 0; transform: translateX(24px); }
+        to { opacity: 1; transform: translateX(0); }
+    }
+
+    @keyframes wiggle {
+        0%, 60%, 100% { transform: rotate(0deg); }
+        10%, 30%, 50% { transform: rotate(-10deg); }
+        20%, 40% { transform: rotate(10deg); }
+    }
+
+    @keyframes loader {
+        0% { transform: translateX(-100%); }
+        100% { transform: translateX(200%); }
+    }
+}
+
+@layer base {
+    html,
+    body,
+    #root {
+        height: 100%;
+    }
+
+    body {
+        @apply bg-white font-sans text-zinc-900 antialiased dark:bg-zinc-950 dark:text-zinc-100;
+    }
+
+    button:not(:disabled) {
+        cursor: pointer;
+    }
+}
+
+/* Thin scrollbars */
+* {
+    scrollbar-width: thin;
+    scrollbar-color: var(--color-zinc-300) transparent;
+}
+
+.dark * {
+    scrollbar-color: var(--color-zinc-700) transparent;
+}
+
+@media (prefers-reduced-motion: reduce) {
+    *, *::before, *::after {
+        animation-duration: 0.01ms !important;
+        animation-iteration-count: 1 !important;
+        transition-duration: 0.01ms !important;
+    }
+}
+
+/* Dashboard: chart color roles (validated for color-blind safety)     */
+.dash {
+    --series-1: #257de0;   /* sent / completed  */
+    --series-2: #f47230;   /* received / missed */
+    --series-3: #00b894;
+    --series-4: #f2a600;
+    --heat: 37 125 224;    /* sequential blue ramp (rgb) */
+    --grid: var(--color-zinc-200);
+}
+
+.dark .dash {
+    --series-1: #338ced;
+    --series-2: #e76624;
+    --series-3: #00a888;
+    --series-4: #d28e05;
+    --heat: 51 140 237;
+    --grid: var(--color-zinc-800);
+}
+
+.dash-card {
+    @apply rounded-3xl border border-zinc-200/80 bg-white p-5 shadow-sm transition sm:p-6 dark:border-zinc-800 dark:bg-zinc-900;
+}
+
+.dash-card:hover {
+    @apply shadow-md;
+}
+
+.dash-hero {
+    background:
+        radial-gradient(circle at 85% 15%, rgb(255 255 255 / 0.18), transparent 40%),
+        radial-gradient(circle at 10% 110%, rgb(167 139 250 / 0.45), transparent 45%),
+        linear-gradient(135deg, #4f46e5 0%, #6d28d9 55%, #7c3aed 100%);
+}
+
+.dash-enter {
+    animation: dash-rise 0.45s cubic-bezier(0.2, 0.8, 0.2, 1) both;
+}
+
+@keyframes dash-rise {
+    from { opacity: 0; transform: translateY(10px); }
+    to { opacity: 1; transform: none; }
+}
+
+.dash-line {
+    stroke-dasharray: 2000;
+    stroke-dashoffset: 2000;
+    animation: dash-draw 1.1s ease-out forwards;
+}
+
+@keyframes dash-draw {
+    to { stroke-dashoffset: 0; }
+}
+
+/* Personalization: accent colors                                      */
+/* The whole UI is built with "indigo" classes; each accent simply     */
+/* re-points those color variables inside the app shell.               */
+
+/* Remember the original indigo (used to keep the admin dashboard unchanged) */
+:root {
+    --accent-orig-50: var(--color-indigo-50);
+    --accent-orig-100: var(--color-indigo-100);
+    --accent-orig-300: var(--color-indigo-300);
+    --accent-orig-400: var(--color-indigo-400);
+    --accent-orig-500: var(--color-indigo-500);
+    --accent-orig-600: var(--color-indigo-600);
+    --accent-orig-700: var(--color-indigo-700);
+}
+
+.accent-scope[data-accent="violet"] {
+    --color-indigo-50: #f5f3ff;
+    --color-indigo-100: #ede9fe;
+    --color-indigo-200: #ddd6fe;
+    --color-indigo-300: #c4b5fd;
+    --color-indigo-400: #a78bfa;
+    --color-indigo-500: #8b5cf6;
+    --color-indigo-600: #7c3aed;
+    --color-indigo-700: #6d28d9;
+    --color-indigo-950: #2e1065;
+}
+
+.accent-scope[data-accent="sky"] {
+    --color-indigo-50: #f0f9ff;
+    --color-indigo-100: #e0f2fe;
+    --color-indigo-200: #bae6fd;
+    --color-indigo-300: #7dd3fc;
+    --color-indigo-400: #38bdf8;
+    --color-indigo-500: #0ea5e9;
+    --color-indigo-600: #0284c7;
+    --color-indigo-700: #0369a1;
+    --color-indigo-950: #082f49;
+}
+
+.accent-scope[data-accent="emerald"] {
+    --color-indigo-50: #ecfdf5;
+    --color-indigo-100: #d1fae5;
+    --color-indigo-200: #a7f3d0;
+    --color-indigo-300: #6ee7b7;
+    --color-indigo-400: #34d399;
+    --color-indigo-500: #10b981;
+    --color-indigo-600: #059669;
+    --color-indigo-700: #047857;
+    --color-indigo-950: #022c22;
+}
+
+.accent-scope[data-accent="rose"] {
+    --color-indigo-50: #fff1f2;
+    --color-indigo-100: #ffe4e6;
+    --color-indigo-200: #fecdd3;
+    --color-indigo-300: #fda4af;
+    --color-indigo-400: #fb7185;
+    --color-indigo-500: #f43f5e;
+    --color-indigo-600: #e11d48;
+    --color-indigo-700: #be123c;
+    --color-indigo-950: #4c0519;
+}
+
+.accent-scope[data-accent="amber"] {
+    --color-indigo-50: #fff7ed;
+    --color-indigo-100: #ffedd5;
+    --color-indigo-200: #fed7aa;
+    --color-indigo-300: #fdba74;
+    --color-indigo-400: #fb923c;
+    --color-indigo-500: #f97316;
+    --color-indigo-600: #ea580c;
+    --color-indigo-700: #c2410c;
+    --color-indigo-950: #431407;
+}
+
+/* Admin dashboard always keeps its original look */
+.accent-scope .dash {
+    --color-indigo-50: var(--accent-orig-50);
+    --color-indigo-100: var(--accent-orig-100);
+    --color-indigo-300: var(--accent-orig-300);
+    --color-indigo-400: var(--accent-orig-400);
+    --color-indigo-500: var(--accent-orig-500);
+    --color-indigo-600: var(--accent-orig-600);
+    --color-indigo-700: var(--accent-orig-700);
+}
+
+/* Message bubbles                                                     */
+
+.bubble-own {
+    background: linear-gradient(135deg, var(--color-indigo-500) 0%, var(--color-indigo-600) 100%);
+    box-shadow: 0 6px 16px -8px color-mix(in oklab, var(--color-indigo-600) 70%, transparent);
+}
+
+.bubble {
+    animation: bubble-in 0.22s cubic-bezier(0.2, 0.9, 0.3, 1.15) both;
+}
+
+@keyframes bubble-in {
+    from { opacity: 0; transform: translateY(6px) scale(0.98); }
+    to { opacity: 1; transform: none; }
+}
+
+::selection {
+    background: color-mix(in oklab, var(--color-indigo-500) 30%, transparent);
+}
+
+/* Chat wallpapers (driven by variables so previews always show their  */
+/* own style, whatever wallpaper is active)                             */
+
+.chat-bg {
+    background-color: var(--wp-color, var(--color-zinc-50));
+    background-image: var(--wp-image, radial-gradient(var(--color-zinc-200) 1px, transparent 1px));
+    background-size: var(--wp-size, 22px 22px);
+}
+
+.dark .chat-bg {
+    background-color: var(--wp-color, var(--color-zinc-950));
+    background-image: var(--wp-image, radial-gradient(var(--color-zinc-800) 1px, transparent 1px));
+}
+
+/* Dots (default) */
+.accent-scope,
+.wallpaper-dots {
+    --wp-color: var(--color-zinc-50);
+    --wp-image: radial-gradient(var(--color-zinc-200) 1px, transparent 1px);
+    --wp-size: 22px 22px;
+}
+
+.dark .accent-scope,
+.dark .wallpaper-dots {
+    --wp-color: var(--color-zinc-950);
+    --wp-image: radial-gradient(var(--color-zinc-800) 1px, transparent 1px);
+}
+
+/* Plain */
+.accent-scope[data-wallpaper="plain"],
+.wallpaper-plain {
+    --wp-image: none;
+}
+
+.dark .accent-scope[data-wallpaper="plain"],
+.dark .wallpaper-plain {
+    --wp-color: var(--color-zinc-950);
+    --wp-image: none;
+}
+
+/* Aurora gradient */
+.accent-scope[data-wallpaper="gradient"],
+.wallpaper-gradient {
+    --wp-color: var(--color-zinc-50);
+    --wp-size: auto;
+    --wp-image:
+        radial-gradient(at 12% 18%, color-mix(in oklab, var(--color-indigo-400) 24%, transparent) 0, transparent 45%),
+        radial-gradient(at 88% 10%, rgb(232 121 249 / 0.16) 0, transparent 45%),
+        radial-gradient(at 75% 90%, rgb(56 189 248 / 0.18) 0, transparent 50%);
+}
+
+.dark .accent-scope[data-wallpaper="gradient"],
+.dark .wallpaper-gradient {
+    --wp-color: var(--color-zinc-950);
+    --wp-size: auto;
+    --wp-image:
+        radial-gradient(at 12% 18%, color-mix(in oklab, var(--color-indigo-500) 24%, transparent) 0, transparent 45%),
+        radial-gradient(at 88% 10%, rgb(217 70 239 / 0.12) 0, transparent 45%),
+        radial-gradient(at 75% 90%, rgb(14 165 233 / 0.12) 0, transparent 50%);
+}
+
+/* Doodle */
+.accent-scope[data-wallpaper="doodle"],
+.wallpaper-doodle {
+    --wp-color: var(--color-zinc-50);
+    --wp-size: 120px 120px;
+    --wp-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='120' height='120' viewBox='0 0 120 120'%3E%3Cg fill='none' stroke='%2371717a' stroke-opacity='.16' stroke-width='2' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='M14 20h22a6 6 0 0 1 6 6v10a6 6 0 0 1-6 6H24l-7 6v-6h-3a6 6 0 0 1-6-6V26a6 6 0 0 1 6-6z'/%3E%3Cpath d='M88 70c-4-6-14-4-14 4 0 7 14 14 14 14s14-7 14-14c0-8-10-10-14-4z'/%3E%3Ccircle cx='90' cy='24' r='8'/%3E%3Cpath d='M20 84l6 12 12-20'/%3E%3Cpath d='M54 56l4 4m0-4l-4 4M100 104l3 3m0-3l-3 3'/%3E%3C/g%3E%3C/svg%3E");
+}
+
+.dark .accent-scope[data-wallpaper="doodle"],
+.dark .wallpaper-doodle {
+    --wp-color: var(--color-zinc-950);
+    --wp-size: 120px 120px;
+    --wp-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='120' height='120' viewBox='0 0 120 120'%3E%3Cg fill='none' stroke='%23a1a1aa' stroke-opacity='.10' stroke-width='2' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='M14 20h22a6 6 0 0 1 6 6v10a6 6 0 0 1-6 6H24l-7 6v-6h-3a6 6 0 0 1-6-6V26a6 6 0 0 1 6-6z'/%3E%3Cpath d='M88 70c-4-6-14-4-14 4 0 7 14 14 14 14s14-7 14-14c0-8-10-10-14-4z'/%3E%3Ccircle cx='90' cy='24' r='8'/%3E%3Cpath d='M20 84l6 12 12-20'/%3E%3Cpath d='M54 56l4 4m0-4l-4 4M100 104l3 3m0-3l-3 3'/%3E%3C/g%3E%3C/svg%3E");
+}
+
+/* Small polish                                                        */
+
+.chat-card {
+    transition: background-color 0.15s ease, transform 0.15s ease;
+}
+
+.chat-card:active {
+    transform: scale(0.99);
+}
+
+:focus-visible {
+    outline: 2px solid color-mix(in oklab, var(--color-indigo-500) 70%, transparent);
+    outline-offset: 2px;
+}
