@@ -1,4 +1,4 @@
-import { memo, useState } from "react";
+import { memo, useRef, useState } from "react";
 import {
     Check,
     CheckCheck,
@@ -8,6 +8,7 @@ import {
     PhoneMissed,
     Reply,
     SmilePlus,
+    Star,
     Trash2,
     Video,
 } from "lucide-react";
@@ -102,8 +103,15 @@ const MessageBubble = ({
     onCallBack,
     onReact,
     onOpenImage,
+    starred = false,
+    onStar,
+    selected = false,
+    selectionActive = false,
+    onLongPress,
 }) => {
     const [showPicker, setShowPicker] = useState(false);
+    const pressTimer = useRef(null);
+    const pressStart = useRef(null);
 
     if (isCallMessage(message)) {
         return <CallBubble message={message} own={own} onCallBack={onCallBack} />;
@@ -137,6 +145,41 @@ const MessageBubble = ({
         onReact?.(message, emoji);
     };
 
+    /* Phones: press and hold a message to show its actions at the top */
+    const canSelect = !!onLongPress && !deleted;
+
+    const cancelPress = () => clearTimeout(pressTimer.current);
+
+    const touchHandlers = canSelect ? {
+        onTouchStart: (e) => {
+            const t = e.touches[0];
+            pressStart.current = { x: t.clientX, y: t.clientY };
+            cancelPress();
+            pressTimer.current = setTimeout(() => {
+                navigator.vibrate?.(15);
+                onLongPress(message);
+            }, 450);
+        },
+        onTouchMove: (e) => {
+            const t = e.touches[0];
+            const s = pressStart.current;
+            if (s && Math.hypot(t.clientX - s.x, t.clientY - s.y) > 10) cancelPress();
+        },
+        onTouchEnd: cancelPress,
+        onTouchCancel: cancelPress,
+        // Stop the phone's own long-press menu (copy text / save image)
+        onContextMenu: (e) => {
+            if (window.matchMedia?.("(pointer: coarse)").matches) e.preventDefault();
+        },
+        // While a message is selected, a tap selects this one instead (or clears it)
+        onClickCapture: (e) => {
+            if (!selectionActive) return;
+            e.preventDefault();
+            e.stopPropagation();
+            onLongPress(selected ? null : message);
+        },
+    } : {};
+
     // Photo with no caption: show time on top of the image
     const timeOnImage = isImage && !hasText;
 
@@ -145,6 +188,7 @@ const MessageBubble = ({
             ? "rounded-full bg-black/45 px-2 py-0.5 text-white backdrop-blur-sm"
             : own ? "text-white/75" : "text-zinc-400"}`}
         >
+            {starred && !deleted && <Star size={11} className="fill-current" aria-label="Starred" />}
             {message.isEdited && !deleted && <span>edited</span>}
             {formatTime(message.createdAt)}
             {own && !deleted && (
@@ -165,7 +209,10 @@ const MessageBubble = ({
                         ${isImage ? "p-1" : "px-3.5 py-2"}
                         ${own ? "bubble-own text-white" : "bg-white text-zinc-900 dark:bg-zinc-800 dark:text-zinc-100"}
                         ${highlighted ? "ring-4 ring-amber-400/60" : ""}
+                        ${selected ? "ring-2 ring-indigo-500 ring-offset-2 ring-offset-transparent brightness-95" : ""}
+                        select-none [-webkit-touch-callout:none] md:select-text
                     `}
+                    {...touchHandlers}
                     onDoubleClick={() => !deleted && onReact && react(myReaction || "❤️")}
                 >
                     {isGroup && !own && firstInGroup && (
@@ -217,8 +264,8 @@ const MessageBubble = ({
                     {(hasText || deleted) && (
                         <p className={`whitespace-pre-wrap break-words text-[15px] leading-relaxed ${deleted ? "italic opacity-70" : ""} ${isImage ? "px-2.5 pb-1 pt-1.5" : ""}`}>
                             {deleted ? "This message was deleted" : <Linkify text={message.content} own={own} />}
-                            {/* spacer so the time never overlaps text */}
-                            <span className="inline-block w-14" />
+                            {/* invisible copy of the time row, so it never overlaps the text */}
+                            <span aria-hidden="true" className="invisible inline-block pl-3 align-bottom">{meta}</span>
                         </p>
                     )}
 
@@ -229,7 +276,7 @@ const MessageBubble = ({
                     {isAudio && <span className="block h-3" />}
                 </div>
                 {!deleted && (
-                    <div className="relative flex items-center opacity-0 transition group-hover:opacity-100 focus-within:opacity-100">
+                    <div className="relative hidden items-center opacity-0 transition group-hover:opacity-100 focus-within:opacity-100 [@media(hover:hover)]:flex">
                         {onReact && (
                             <Action title="React" onClick={() => setShowPicker((s) => !s)}>
                                 <SmilePlus size={15} />
@@ -243,6 +290,11 @@ const MessageBubble = ({
                         {(hasText || isImage) && (
                             <Action title="Copy" onClick={copy}>
                                 <Copy size={14} />
+                            </Action>
+                        )}
+                        {onStar && (
+                            <Action title={starred ? "Unstar" : "Star"} onClick={() => onStar(message)}>
+                                <Star size={14} className={starred ? "fill-amber-400 text-amber-500" : ""} />
                             </Action>
                         )}
                         {own && onEdit && message.type === "text" && (

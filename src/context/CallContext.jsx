@@ -167,6 +167,7 @@ export function CallProvider({ children }) {
     const screenTrackRef = useRef(null);
     const pendingIceRef = useRef([]);
     const toneRef = useRef(null);
+    const mediaFailTimerRef = useRef(null);
 
     const updateCall = useCallback((patch) => {
         callRef.current = patch === null ? null : { ...(callRef.current || {}), ...patch };
@@ -186,6 +187,7 @@ export function CallProvider({ children }) {
 
     const cleanup = useCallback(() => {
         stopTone();
+        clearTimeout(mediaFailTimerRef.current);
 
         localStreamRef.current?.getTracks().forEach((t) => t.stop());
         screenTrackRef.current?.stop();
@@ -278,14 +280,31 @@ export function CallProvider({ children }) {
         };
 
         pc.onconnectionstatechange = () => {
-            if (pc.connectionState === "connected" && callRef.current?.status !== "connected") {
-                updateCall({ status: "connected" });
-                setConnectedAt(Date.now());
+            const state = pc.connectionState;
+
+            if (state === "connected") {
+                clearTimeout(mediaFailTimerRef.current);
+                if (callRef.current?.status !== "connected") {
+                    updateCall({ status: "connected", mediaReconnecting: false });
+                    setConnectedAt(Date.now());
+                } else if (callRef.current?.mediaReconnecting) {
+                    updateCall({ mediaReconnecting: false });
+                }
             }
 
-            if (pc.connectionState === "failed") {
-                toast.error("Connection failed. You may need a TURN server for this network.");
-                hangUpRef.current();
+            // Lost the video/audio link (app minimized, network switched…):
+            // try to repair it instead of hanging up straight away
+            if (state === "disconnected" || state === "failed") {
+                updateCall({ mediaReconnecting: true });
+                if (state === "failed") restartIceRef.current();
+
+                clearTimeout(mediaFailTimerRef.current);
+                mediaFailTimerRef.current = setTimeout(() => {
+                    if (pcRef.current === pc && pc.connectionState !== "connected") {
+                        toast.error("Connection lost. If this keeps happening, a TURN server may be needed for this network.");
+                        hangUpRef.current();
+                    }
+                }, 30 * 1000);
             }
         };
 
@@ -441,6 +460,77 @@ export function CallProvider({ children }) {
 
     const hangUpRef = useRef(hangUp);
     hangUpRef.current = hangUp;
+
+    // Re-establish the media link on a new network path (ICE restart).
+    // Only the caller sends the new offer, so both sides never offer at once.
+    const restartIce = async () => {
+        const pc = pcRef.current;
+        const c = callRef.current;
+
+        if (!pc || !c?.callId || c.direction !== "outgoing" || pc.signalingState !== "stable") return;
+
+        try {
+            const offer = await pc.createOffer({ iceRestart: true });
+            await pc.setLocalDescription(offer);
+            socket.emit(SOCKET_EVENTS.RTC_OFFER, { callId: c.callId, offer });
+        } catch (err) {
+            console.warn("ICE restart failed:", err);
+        }
+    };
+
+    const restartIceRef = useRef(restartIce);
+    restartIceRef.current = restartIce;
+
+    // Keep the call going when the app is minimized and the connection drops for a while
+    useEffect(() => {
+        const inCall = () => ["connecting", "connected"].includes(callRef.current?.status);
+        const matches = (callId) => callId && callRef.current?.callId === callId;
+        const mediaBroken = () => ["disconnected", "failed"].includes(pcRef.current?.connectionState);
+
+        const onDisconnect = () => {
+            if (inCall()) updateCall({ selfReconnecting: true });
+        };
+
+        const onConnect = () => {
+            const c = callRef.current;
+            if (!c?.callId || !inCall()) return;
+
+            socket.emit(SOCKET_EVENTS.CALL_RESUME, { callId: c.callId }, (res) => {
+                if (callRef.current?.callId !== c.callId) return;
+
+                if (!res?.ok) {
+                    toast("Call ended", { icon: "📞" });
+                    cleanup();
+                    return;
+                }
+
+                updateCall({ selfReconnecting: false });
+                if (mediaBroken()) restartIceRef.current();
+            });
+        };
+
+        const onPeerReconnecting = ({ callId }) => {
+            if (matches(callId)) updateCall({ peerReconnecting: true });
+        };
+
+        const onPeerResumed = ({ callId }) => {
+            if (!matches(callId)) return;
+            updateCall({ peerReconnecting: false });
+            if (mediaBroken()) restartIceRef.current();
+        };
+
+        socket.on("connect", onConnect);
+        socket.on("disconnect", onDisconnect);
+        socket.on(SOCKET_EVENTS.CALL_PEER_RECONNECTING, onPeerReconnecting);
+        socket.on(SOCKET_EVENTS.CALL_PEER_RESUMED, onPeerResumed);
+
+        return () => {
+            socket.off("connect", onConnect);
+            socket.off("disconnect", onDisconnect);
+            socket.off(SOCKET_EVENTS.CALL_PEER_RECONNECTING, onPeerReconnecting);
+            socket.off(SOCKET_EVENTS.CALL_PEER_RESUMED, onPeerResumed);
+        };
+    }, [cleanup, updateCall]);
 
     const toggleMic = () => {
         const tracks = localStreamRef.current?.getAudioTracks() || [];

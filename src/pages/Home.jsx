@@ -7,6 +7,8 @@ import HomeLayout from "../components/home/HomeLayout";
 import ChatList from "../components/chat/ChatList";
 import ChatWindow from "../components/chat/ChatWindow";
 import NewChatModal from "../components/chat/NewChatModal";
+import NewGroupModal from "../components/chat/NewGroupModal";
+import StarredPanel from "../components/chat/StarredPanel";
 import NotificationModal from "../components/notification/NotificationModal";
 import Friends from "../components/friends/Friends";
 import ProfilePanel from "../components/profile/ProfilePanel";
@@ -21,7 +23,7 @@ import Dashboard from "../components/dashboard/Dashboard";
 import socket from "../socket/socket";
 import { SOCKET_EVENTS } from "../socket/events";
 import { createPrivateChat, deleteChat, getChats } from "../api/chat.api";
-import { clearChat } from "../api/message.api";
+import { clearChat, getStarredMessages, markChatAsRead, toggleStarMessage } from "../api/message.api";
 import { getPendingRequestCount } from "../api/request.api";
 import { togglePinChat } from "../api/user.api";
 import useSettings from "../context/SettingsContext";
@@ -82,6 +84,8 @@ const Home = () => {
     // Opening /admin directly shows the admin dashboard
     const [activeTab, setActiveTab] = useState(onAdminUrl ? "dashboard" : "chats");
     const [openNewChat, setOpenNewChat] = useState(false);
+    const [openNewGroup, setOpenNewGroup] = useState(false);
+    const [starredIds, setStarredIds] = useState(() => new Set());
     const [openNotification, setOpenNotification] = useState(false);
     const [notificationCount, setNotificationCount] = useState(0);
     const [rightPanel, setRightPanel] = useState(null); // "contact" | "search" | null
@@ -256,6 +260,12 @@ const Home = () => {
             toast(`${sender?.name || "Someone"} sent you a friend request`, { icon: "👋" });
         };
 
+        const onChatCreated = (chat) => {
+            if (!chat?._id) return;
+            setChats((prev) => (prev.some((c) => c._id === chat._id) ? prev : sortChats([{ ...chat, unreadCount: 0 }, ...prev])));
+            toast(`You were added to "${chat.name}"`, { icon: "👥" });
+        };
+
         const onRequestAccepted = () => {
             loadChats();
             loadNotificationCount();
@@ -268,6 +278,7 @@ const Home = () => {
         socket.on(SOCKET_EVENTS.MESSAGE_READ, onRead);
         socket.on(SOCKET_EVENTS.CHAT_CLEARED, onCleared);
         socket.on(SOCKET_EVENTS.CHAT_DELETED, onChatDeleted);
+        socket.on(SOCKET_EVENTS.CHAT_CREATED, onChatCreated);
         socket.on(SOCKET_EVENTS.NEW_REQUEST, onNewRequest);
         socket.on(SOCKET_EVENTS.REQUEST_ACCEPTED, onRequestAccepted);
 
@@ -279,10 +290,43 @@ const Home = () => {
             socket.off(SOCKET_EVENTS.MESSAGE_READ, onRead);
             socket.off(SOCKET_EVENTS.CHAT_CLEARED, onCleared);
             socket.off(SOCKET_EVENTS.CHAT_DELETED, onChatDeleted);
+            socket.off(SOCKET_EVENTS.CHAT_CREATED, onChatCreated);
             socket.off(SOCKET_EVENTS.NEW_REQUEST, onNewRequest);
             socket.off(SOCKET_EVENTS.REQUEST_ACCEPTED, onRequestAccepted);
         };
     }, [user._id, loadChats, loadNotificationCount]);
+
+    /* ---------------- Starred messages ---------------- */
+
+    useEffect(() => {
+        getStarredMessages()
+            .then((res) => setStarredIds(new Set((res.data.data || []).map((m) => m._id))))
+            .catch(() => { });
+    }, [user._id]);
+
+    const starredIdsRef = useRef(starredIds);
+    starredIdsRef.current = starredIds;
+
+    const handleToggleStar = useCallback(async (message) => {
+        const id = message._id;
+        const wasStarred = starredIdsRef.current.has(id);
+
+        // Update straight away; undo if the server says no
+        const flip = (on) => setStarredIds((prev) => {
+            const next = new Set(prev);
+            if (on) next.add(id); else next.delete(id);
+            return next;
+        });
+
+        flip(!wasStarred);
+        try {
+            await toggleStarMessage(id);
+            toast.success(wasStarred ? "Unstarred" : "Starred", { icon: wasStarred ? "☆" : "⭐" });
+        } catch (err) {
+            flip(wasStarred);
+            toast.error(getErrorMessage(err));
+        }
+    }, []);
 
     /* ---------------- Status badge ---------------- */
 
@@ -368,6 +412,88 @@ const Home = () => {
             prev.map((c) => (c._id === chatId && c.unreadCount ? { ...c, unreadCount: 0 } : c))
         );
     }, []);
+
+    /* ---------------- Chat list menu & selection ---------------- */
+
+    const handleMarkRead = useCallback(async (ids) => {
+        const targets = chatsRef.current.filter((c) => ids.includes(c._id) && c.unreadCount > 0);
+        if (!targets.length) return;
+
+        const results = await Promise.allSettled(targets.map((c) => markChatAsRead(c._id)));
+        const done = new Set(targets.filter((_, i) => results[i].status === "fulfilled").map((c) => c._id));
+
+        setChats((prev) => prev.map((c) => (done.has(c._id) ? { ...c, unreadCount: 0 } : c)));
+
+        if (done.size < targets.length) toast.error("Some chats couldn't be marked as read.");
+        else toast.success(done.size === 1 ? "Marked as read" : `${done.size} chats marked as read`);
+    }, []);
+
+    const handlePinChats = useCallback(async (ids, pin) => {
+        const current = new Set((user?.pinnedChats || []).map(String));
+        const toChange = ids.filter((id) => current.has(id) !== pin);
+        let pinnedChats = null;
+
+        for (const id of toChange) {
+            try {
+                const res = await togglePinChat(id);
+                pinnedChats = res.data.data.pinnedChats;
+            } catch (err) {
+                toast.error(getErrorMessage(err)); // e.g. "You can pin up to 5 chats."
+                break;
+            }
+        }
+
+        if (pinnedChats) {
+            setUser((u) => ({ ...u, pinnedChats }));
+            toast.success(pin ? "Pinned" : "Unpinned", { icon: "📌" });
+        }
+    }, [user?.pinnedChats, setUser]);
+
+    const handleDeleteChats = useCallback(async (ids) => {
+        const n = ids.length;
+        if (!window.confirm(`Delete ${n === 1 ? "this chat" : `${n} chats`} and all messages for everyone in ${n === 1 ? "it" : "them"}?`)) {
+            return false; // keep the selection
+        }
+
+        const results = await Promise.allSettled(ids.map((id) => deleteChat(id)));
+        const deleted = ids.filter((_, i) => results[i].status === "fulfilled");
+        const failed = results.find((r) => r.status === "rejected");
+
+        setChats((prev) => prev.filter((c) => !deleted.includes(c._id)));
+        if (deleted.includes(selectedIdRef.current)) {
+            setSelectedChatId(null);
+            setRightPanel(null);
+        }
+
+        if (deleted.length) toast.success(deleted.length === 1 ? "Chat deleted" : `${deleted.length} chats deleted`);
+        if (failed) toast.error(getErrorMessage(failed.reason, "Some chats couldn't be deleted."));
+    }, []);
+
+    const handleGroupCreated = useCallback((group) => {
+        setChats((prev) => (prev.some((c) => c._id === group._id) ? prev : sortChats([{ ...group, unreadCount: 0 }, ...prev])));
+        setSelectedChatId(group._id);
+        setActiveTab("chats");
+        setRightPanel(null);
+    }, []);
+
+    // Open a starred message in its chat and flash it
+    const openStarredMessage = useCallback(async (message) => {
+        const chatId = idOf(message.chat);
+        let chat = chatsRef.current.find((c) => c._id === chatId);
+
+        if (!chat) {
+            const list = await loadChats();
+            chat = list.find((c) => c._id === chatId);
+        }
+        if (!chat) {
+            toast.error("That chat is no longer available.");
+            return;
+        }
+
+        selectChat(chat);
+        setTimeout(() => setHighlightId(message._id), 150);
+        setTimeout(() => setHighlightId(null), 4000);
+    }, [loadChats, selectChat]);
 
     const openChatWithUser = useCallback(async (otherUser) => {
         try {
@@ -483,6 +609,23 @@ const Home = () => {
                         onlineUsers={onlineUsers}
                         pinnedIds={pinnedIds}
                         onTogglePin={handleTogglePin}
+                        onNewGroup={() => setOpenNewGroup(true)}
+                        onShowStarred={() => changeTab("starred")}
+                        onOpenSettings={() => changeTab("profile")}
+                        onMarkRead={handleMarkRead}
+                        onPinChats={handlePinChats}
+                        onDeleteChats={handleDeleteChats}
+                        notificationCount={notificationCount}
+                        onOpenNotifications={() => setOpenNotification(true)}
+                    />
+                )}
+
+                {activeTab === "starred" && (
+                    <StarredPanel
+                        starredIds={starredIds}
+                        onBack={() => changeTab("chats")}
+                        onOpen={openStarredMessage}
+                        onUnstar={handleToggleStar}
                     />
                 )}
 
@@ -499,7 +642,7 @@ const Home = () => {
 
                 {activeTab === "calls" && <CallHistory onlineUsers={onlineUsers} />}
 
-                {activeTab === "profile" && <ProfilePanel />}
+                {activeTab === "profile" && <ProfilePanel onBack={() => changeTab("chats")} />}
             </section>
             {/* Conversation */}
             <main className={`${isAdminView ? "hidden" : showConversation ? "flex" : "hidden md:flex"} min-w-0 flex-1`}>
@@ -515,6 +658,8 @@ const Home = () => {
                         onBack={closeChat}
                         onMessagesChange={setMessages}
                         onChatRead={handleChatRead}
+                        starredIds={starredIds}
+                        onToggleStar={handleToggleStar}
                         onShowProfile={() => !selectedChat.isGroupChat && setRightPanel("contact")}
                         onSearch={() => setRightPanel("search")}
                         onCloseChat={closeChat}
@@ -571,6 +716,12 @@ const Home = () => {
                 onOpenChat={openChatWithUser}
                 refreshChats={loadChats}
                 refreshNotificationCount={loadNotificationCount}
+            />
+
+            <NewGroupModal
+                open={openNewGroup}
+                onClose={() => setOpenNewGroup(false)}
+                onCreated={handleGroupCreated}
             />
 
             <CallOverlay />

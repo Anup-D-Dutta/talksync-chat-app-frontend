@@ -21,6 +21,10 @@ const MessageList = ({
     onReact,
     onOpenImage,
     nameOf,
+    starredIds,
+    onStar,
+    selectedId,
+    onLongPress,
 }) => {
     const scrollRef = useRef(null);
     const nearBottomRef = useRef(true);
@@ -132,6 +136,11 @@ const MessageList = ({
                                 onCallBack={onCallBack}
                                 onReact={onReact}
                                 onOpenImage={onOpenImage}
+                                starred={!!starredIds?.has(message._id)}
+                                onStar={onStar}
+                                selected={selectedId === message._id}
+                                selectionActive={!!selectedId}
+                                onLongPress={onLongPress}
                                 userId={currentUser?._id}
                                 nameOf={nameOf}
                             />

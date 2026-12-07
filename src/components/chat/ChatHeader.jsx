@@ -97,9 +97,12 @@ const ChatHeader = ({
                     </>
                 )}
 
-                <HeaderButton title="Search messages" onClick={onSearch}>
-                    <Search size={19} />
-                </HeaderButton>
+                {/* On phones, search lives in the ⋮ menu to save space */}
+                <span className="hidden md:flex">
+                    <HeaderButton title="Search messages" onClick={onSearch}>
+                        <Search size={19} />
+                    </HeaderButton>
+                </span>
                 <HeaderButton title="More" trigger onClick={() => setShowMenu((s) => !s)}>
                     <EllipsisVertical size={19} />
                 </HeaderButton>

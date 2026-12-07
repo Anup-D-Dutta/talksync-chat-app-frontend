@@ -12,7 +12,7 @@ import {
     messagePreview,
 } from "../../utils/format";
 
-const ChatCard = ({ chat, active, online, typing, pinned, onClick, onTogglePin }) => {
+const ChatCard = ({ chat, active, online, typing, pinned, onClick, onTogglePin, selecting, selected, onLongPress }) => {
     const { user } = useAuth();
 
     const name = getChatTitle(chat, user?._id);
@@ -29,15 +29,31 @@ const ChatCard = ({ chat, active, online, typing, pinned, onClick, onTogglePin }
             tabIndex={0}
             onClick={onClick}
             onKeyDown={(e) => e.key === "Enter" && onClick?.()}
+            onContextMenu={(e) => {
+                // Long-press on phones (right-click on computers) starts selecting
+                if (!onLongPress) return;
+                e.preventDefault();
+                onLongPress(chat);
+            }}
+            aria-pressed={selecting ? selected : undefined}
             className={`
                 chat-card group relative flex w-full cursor-pointer items-center gap-3 rounded-2xl px-3 py-2.5 text-left transition
-                ${active
+                ${selected
+                    ? "bg-indigo-50 dark:bg-indigo-500/15"
+                    : active && !selecting
                     ? "bg-indigo-50 ring-1 ring-indigo-100 dark:bg-indigo-500/10 dark:ring-indigo-500/20"
                     : "hover:bg-zinc-100 dark:hover:bg-zinc-800/60"}
             `}
         >
-            {active && <span className="absolute inset-y-3 left-0 w-1 rounded-full bg-indigo-600" />}
-            <Avatar src={avatar} name={name} size={48} online={online} />
+            {active && !selecting && <span className="absolute inset-y-3 left-0 w-1 rounded-full bg-indigo-600" />}
+            <span className="relative shrink-0">
+                <Avatar src={avatar} name={name} size={48} online={online && !selecting} />
+                {selecting && selected && (
+                    <span className="absolute -bottom-0.5 -right-0.5 flex h-5 w-5 items-center justify-center rounded-full bg-indigo-600 text-white ring-2 ring-white dark:ring-zinc-900">
+                        <Check size={13} strokeWidth={3} />
+                    </span>
+                )}
+            </span>
 
             <div className="min-w-0 flex-1">
                 <div className="flex items-center justify-between gap-2">
@@ -45,7 +61,8 @@ const ChatCard = ({ chat, active, online, typing, pinned, onClick, onTogglePin }
                         {name}
                     </h3>
                     <span className="flex shrink-0 items-center gap-1.5">
-                        {onTogglePin && (
+                        {selecting && pinned && <Pin size={13} className="text-indigo-500" />}
+                        {onTogglePin && !selecting && (
                             <button
                                 type="button"
                                 title={pinned ? "Unpin chat" : "Pin chat"}

@@ -40,3 +40,9 @@ export const sendMediaMessage = ({ chatId, file, content, replyTo, duration, fil
 
 export const reactToMessage = (id, emoji) =>
     api.put(`/messages/${id}/reactions`, { emoji });
+
+export const toggleStarMessage = (id) =>
+    api.put(`/messages/${id}/star`);
+
+export const getStarredMessages = () =>
+    api.get("/messages/starred");

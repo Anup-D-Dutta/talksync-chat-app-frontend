@@ -1,9 +1,23 @@
-/** Title row used at the top of the left panels */
-const PanelHeader = ({ title, children }) => (
-    <div className="flex h-16 shrink-0 items-center justify-between px-5">
-        <h1 className="text-xl font-bold tracking-tight text-zinc-900 dark:text-white">
-            {title}
-        </h1>
+import { ArrowLeft } from "lucide-react";
+
+/** Title row used at the top of the left panels. onBack adds a ← button on phones. */
+const PanelHeader = ({ title, children, onBack }) => (
+    <div className={`flex h-16 shrink-0 items-center justify-between ${onBack ? "pl-2 pr-5 md:px-5" : "px-5"}`}>
+        <div className="flex min-w-0 items-center gap-1">
+            {onBack && (
+                <button
+                    type="button"
+                    onClick={onBack}
+                    aria-label="Back"
+                    className="flex h-10 w-10 shrink-0 items-center justify-center rounded-full text-zinc-600 hover:bg-zinc-100 md:hidden dark:text-zinc-300 dark:hover:bg-zinc-800"
+                >
+                    <ArrowLeft size={20} />
+                </button>
+            )}
+            <h1 className="truncate text-xl font-bold tracking-tight text-zinc-900 dark:text-white">
+                {title}
+            </h1>
+        </div>
         <div className="flex items-center gap-1">{children}</div>
     </div>
 );

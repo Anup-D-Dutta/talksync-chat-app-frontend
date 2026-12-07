@@ -62,21 +62,7 @@ const Sidebar = ({
                         badge={badges[item.tab]}
                     />
                 ))}
-                <SidebarItem
-                    item={{ label: "Alerts", icon: Bell, tab: "__alerts" }}
-                    vertical={false}
-                    activeTab={activeTab}
-                    setActiveTab={onNotification}
-                    badge={notificationCount}
-                />
-                <button
-                    type="button"
-                    onClick={() => setActiveTab("profile")}
-                    className={`flex h-12 min-w-0 flex-1 flex-col items-center justify-center gap-0.5 rounded-xl text-[11px] font-medium ${activeTab === "profile" ? "text-indigo-600 dark:text-indigo-400" : "text-zinc-500 dark:text-zinc-400"}`}
-                >
-                    <Avatar src={user?.avatar?.url} name={user?.name} size={24} />
-                    Me
-                </button>
+                {/* On phones, alerts (🔔) and profile (⋮ menu) are at the top of Chats */}
             </nav>
         );
     }

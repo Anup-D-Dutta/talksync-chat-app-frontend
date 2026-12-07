@@ -1,10 +1,26 @@
-import { useMemo, useState } from "react";
-import { MessageSquarePlus, UserPlus } from "lucide-react";
+import { useEffect, useMemo, useState } from "react";
+import {
+    Bell,
+    CheckCheck,
+    EllipsisVertical,
+    ListChecks,
+    MailOpen,
+    MessageSquarePlus,
+    Pin,
+    PinOff,
+    Settings,
+    Star,
+    Trash2,
+    UserPlus,
+    Users,
+    X,
+} from "lucide-react";
 
 import SearchBar from "./SearchBar";
 import Avatar from "../common/Avatar";
 import ChatCard from "./ChatCard";
 import PanelHeader, { IconButton } from "../common/PanelHeader";
+import { MenuDivider, MenuItem, PopupMenu } from "../common/PopupMenu";
 import useAuth from "../../hooks/useAuth";
 import { getChatTitle, getOtherMember } from "../../utils/format";
 
@@ -18,9 +34,64 @@ const ChatList = ({
     typingChats = {},
     pinnedIds = [],
     onTogglePin,
+    onNewGroup,
+    onShowStarred,
+    onOpenSettings,
+    onMarkRead,
+    onPinChats,
+    onDeleteChats,
+    notificationCount = 0,
+    onOpenNotifications,
 }) => {
     const { user } = useAuth();
     const [query, setQuery] = useState("");
+    const [showMenu, setShowMenu] = useState(false);
+    const [selecting, setSelecting] = useState(false);
+    const [selectedIds, setSelectedIds] = useState([]);
+
+    const hasUnread = chats.some((c) => c.unreadCount > 0 && c._id !== selectedChat?._id);
+
+    const stopSelecting = () => {
+        setSelecting(false);
+        setSelectedIds([]);
+    };
+
+    const startSelecting = (chat) => {
+        setShowMenu(false);
+        setSelecting(true);
+        setSelectedIds(chat ? [chat._id] : []);
+    };
+
+    const toggleSelected = (chat) =>
+        setSelectedIds((prev) => (prev.includes(chat._id) ? prev.filter((id) => id !== chat._id) : [...prev, chat._id]));
+
+    // Chats that disappear (deleted elsewhere) drop out of the selection
+    useEffect(() => {
+        if (!selecting) return;
+        setSelectedIds((prev) => prev.filter((id) => chats.some((c) => c._id === id)));
+    }, [chats, selecting]);
+
+    useEffect(() => {
+        if (!selecting) return;
+        const onKey = (e) => e.key === "Escape" && stopSelecting();
+        window.addEventListener("keydown", onKey);
+        return () => window.removeEventListener("keydown", onKey);
+    }, [selecting]);
+
+    const menuAction = (fn) => () => {
+        setShowMenu(false);
+        fn?.();
+    };
+
+    const runOnSelection = async (fn) => {
+        const ids = [...selectedIds];
+        if (!ids.length) return;
+        const done = await fn?.(ids);
+        if (done !== false) stopSelecting();
+    };
+
+    const selectionAllPinned = selectedIds.length > 0 && selectedIds.every((id) => pinnedIds.map(String).includes(id));
+    const selectionHasUnread = chats.some((c) => selectedIds.includes(c._id) && c.unreadCount > 0);
 
     const filtered = useMemo(() => {
         const q = query.trim().toLowerCase();
@@ -56,15 +127,85 @@ const ChatList = ({
 
     return (
         <div className="flex h-full flex-col">
-            <PanelHeader title="Chats">
-                <IconButton title="New chat" onClick={onNewChat}>
-                    <MessageSquarePlus size={20} />
-                </IconButton>
-            </PanelHeader>
+            {selecting ? (
+                <div className="flex h-16 shrink-0 items-center gap-1 px-2">
+                    <IconButton title="Cancel selection" onClick={stopSelecting}>
+                        <X size={20} />
+                    </IconButton>
+                    <h1 className="flex-1 truncate px-1 text-lg font-bold text-zinc-900 dark:text-white">
+                        {selectedIds.length ? `${selectedIds.length} selected` : "Select chats"}
+                    </h1>
+                    <IconButton
+                        title="Mark as read"
+                        onClick={() => runOnSelection(onMarkRead)}
+                        className={selectionHasUnread ? "" : "pointer-events-none opacity-40"}
+                    >
+                        <MailOpen size={19} />
+                    </IconButton>
+                    <IconButton
+                        title={selectionAllPinned ? "Unpin" : "Pin"}
+                        onClick={() => runOnSelection((ids) => onPinChats?.(ids, !selectionAllPinned))}
+                        className={selectedIds.length ? "" : "pointer-events-none opacity-40"}
+                    >
+                        {selectionAllPinned ? <PinOff size={19} /> : <Pin size={19} />}
+                    </IconButton>
+                    <IconButton
+                        title="Delete"
+                        onClick={() => runOnSelection(onDeleteChats)}
+                        className={selectedIds.length ? "hover:text-red-600! dark:hover:text-red-400!" : "pointer-events-none opacity-40"}
+                    >
+                        <Trash2 size={19} />
+                    </IconButton>
+                </div>
+            ) : (
+                <div className="relative">
+                    <PanelHeader title="Chats">
+                        {onOpenNotifications && (
+                            <IconButton
+                                title="Friend requests"
+                                onClick={onOpenNotifications}
+                                badge={notificationCount}
+                                className="md:hidden"
+                            >
+                                <Bell size={20} />
+                            </IconButton>
+                        )}
+                        <IconButton title="New chat" onClick={onNewChat}>
+                            <MessageSquarePlus size={20} />
+                        </IconButton>
+                        <span data-menu-trigger="">
+                            <IconButton title="More options" onClick={() => setShowMenu((v) => !v)}>
+                                <EllipsisVertical size={20} />
+                            </IconButton>
+                        </span>
+                    </PanelHeader>
+
+                    {showMenu && (
+                        <PopupMenu onDismiss={() => setShowMenu(false)} className="right-3 top-14">
+                            <MenuItem icon={Users} label="New group" onClick={menuAction(onNewGroup)} />
+                            <MenuItem icon={Star} label="Starred messages" onClick={menuAction(onShowStarred)} />
+                            <MenuItem
+                                icon={ListChecks}
+                                label="Select chats"
+                                onClick={() => startSelecting()}
+                                disabled={!chats.length}
+                            />
+                            <MenuItem
+                                icon={CheckCheck}
+                                label="Mark all as read"
+                                onClick={menuAction(() => onMarkRead?.(chats.filter((c) => c.unreadCount > 0).map((c) => c._id)))}
+                                disabled={!hasUnread}
+                            />
+                            <MenuDivider />
+                            <MenuItem icon={Settings} label="Profile & settings" onClick={menuAction(onOpenSettings)} />
+                        </PopupMenu>
+                    )}
+                </div>
+            )}
             <SearchBar value={query} onChange={setQuery} />
 
             {/* Friends online right now */}
-            {activeNow.length > 0 && !query && (
+            {activeNow.length > 0 && !query && !selecting && (
                 <div className="px-4 pb-3">
                     <p className="mb-2 text-[11px] font-semibold uppercase tracking-wider text-zinc-400">Active now</p>
                     <div className="-mx-1 flex gap-3 overflow-x-auto px-1 pb-1">
@@ -147,7 +288,10 @@ const ChatList = ({
                                     typing={!!typingChats[chat._id]}
                                     pinned={pinnedSet.has(chat._id)}
                                     onTogglePin={onTogglePin}
-                                    onClick={() => onSelectChat(chat)}
+                                    selecting={selecting}
+                                    selected={selectedIds.includes(chat._id)}
+                                    onLongPress={selecting ? toggleSelected : startSelecting}
+                                    onClick={() => (selecting ? toggleSelected(chat) : onSelectChat(chat))}
                                 />
                             );
                         })}

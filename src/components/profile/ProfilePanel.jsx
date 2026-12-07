@@ -10,7 +10,7 @@ import SettingsSection from "./SettingsSection";
 import { updateAvatar, updateProfile } from "../../api/user.api";
 import { getErrorMessage } from "../../api/axios";
 
-const ProfilePanel = () => {
+const ProfilePanel = ({ onBack }) => {
     const { user, logout, setUser } = useAuth();
     const navigate = useNavigate();
     const fileInputRef = useRef(null);
@@ -68,7 +68,7 @@ const ProfilePanel = () => {
 
     return (
         <div className="flex h-full flex-col">
-            <PanelHeader title="Profile & settings" />
+            <PanelHeader title="Profile & settings" onBack={onBack} />
 
             <div className="flex-1 overflow-y-auto">
                 <div className="flex flex-col items-center px-6 pb-6 pt-4">

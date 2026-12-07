@@ -5,6 +5,7 @@ import toast from "react-hot-toast";
 import useAuth from "../../hooks/useAuth";
 import useCall from "../../context/CallContext";
 import ChatHeader from "./ChatHeader";
+import MessageActionBar from "./MessageActionBar";
 import MessageList from "./MessageList";
 import MessageInput from "./MessageInput";
 import ImageLightbox from "./ImageLightbox";
@@ -39,6 +40,8 @@ const ChatWindow = ({
     onClearChat,
     onDeleteChat,
     onChatRead,
+    starredIds,
+    onToggleStar,
 }) => {
     const { user } = useAuth();
     const { call, startCall } = useCall();
@@ -213,7 +216,27 @@ const ChatWindow = ({
         document
             .getElementById(`msg-${highlightId}`)
             ?.scrollIntoView({ behavior: "smooth", block: "center" });
-    }, [highlightId]);
+    }, [highlightId, messages.length]);
+
+    /* Phone: long-pressed message → action bar at the top */
+    const [selectedMsgId, setSelectedMsgId] = useState(null);
+    const selectedMsg = selectedMsgId ? messages.find((m) => m._id === selectedMsgId && !m.isDeleted) : null;
+
+    const handleLongPress = useCallback((message) => setSelectedMsgId(message?._id || null), []);
+    const clearSelection = useCallback(() => setSelectedMsgId(null), []);
+
+    // New chat → nothing selected
+    useEffect(() => setSelectedMsgId(null), [chatId]);
+
+    const copyMessage = useCallback(async (message) => {
+        const url = message.attachments?.[0]?.url;
+        try {
+            await navigator.clipboard.writeText(message.content || (url ? mediaUrl(url) : ""));
+            toast.success("Copied");
+        } catch {
+            toast.error("Couldn't copy");
+        }
+    }, []);
 
     const handleReply = useCallback((message) => setComposer({ mode: "reply", message }), []);
     const handleEdit = useCallback((message) => setComposer({ mode: "edit", message }), []);
@@ -322,21 +345,37 @@ const ChatWindow = ({
                 </div>
             )}
 
-            <ChatHeader
-                chat={chat}
-                typing={typing}
-                online={online}
-                lastSeen={lastSeen}
-                inCall={!!call}
-                onBack={onBack}
-                onShowProfile={onShowProfile}
-                onSearch={onSearch}
-                onVideoCall={() => placeCall("video")}
-                onVoiceCall={() => placeCall("audio")}
-                onCloseChat={onCloseChat}
-                onClearChat={onClearChat}
-                onDeleteChat={onDeleteChat}
-            />
+            {selectedMsg ? (
+                <MessageActionBar
+                    message={selectedMsg}
+                    own={idOf(selectedMsg.sender) === user._id}
+                    starred={!!starredIds?.has(selectedMsg._id)}
+                    myReaction={selectedMsg.reactions?.find((r) => idOf(r.user) === user._id)?.emoji}
+                    onClose={clearSelection}
+                    onReact={handleReact}
+                    onReply={handleReply}
+                    onCopy={copyMessage}
+                    onStar={onToggleStar}
+                    onEdit={handleEdit}
+                    onDelete={handleDelete}
+                />
+            ) : (
+                <ChatHeader
+                    chat={chat}
+                    typing={typing}
+                    online={online}
+                    lastSeen={lastSeen}
+                    inCall={!!call}
+                    onBack={onBack}
+                    onShowProfile={onShowProfile}
+                    onSearch={onSearch}
+                    onVideoCall={() => placeCall("video")}
+                    onVoiceCall={() => placeCall("audio")}
+                    onCloseChat={onCloseChat}
+                    onClearChat={onClearChat}
+                    onDeleteChat={onDeleteChat}
+                />
+            )}
 
             <MessageList
                 chatId={chatId}
@@ -353,6 +392,10 @@ const ChatWindow = ({
                 onReact={handleReact}
                 onOpenImage={openImage}
                 nameOf={nameOf}
+                starredIds={starredIds}
+                onStar={onToggleStar}
+                selectedId={selectedMsg?._id || null}
+                onLongPress={handleLongPress}
             />
 
             <MessageInput
