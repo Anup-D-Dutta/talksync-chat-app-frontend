@@ -1,16 +1,39 @@
-# React + Vite
+**TalkSync**
 
-This template provides a minimal setup to get React working in Vite with HMR and some ESLint rules.
+Real-time chat, voice and video calling — in the browser and on your phone.
 
-Currently, two official plugins are available:
 
-- [@vitejs/plugin-react](https://github.com/vitejs/vite-plugin-react/blob/main/packages/plugin-react) uses [Oxc](https://oxc.rs)
-- [@vitejs/plugin-react-swc](https://github.com/vitejs/vite-plugin-react/blob/main/packages/plugin-react-swc) uses [SWC](https://swc.rs/)
 
-## React Compiler
+✨ Features
 
-The React Compiler is not enabled on this template because of its impact on dev & build performances. To add it, see [this documentation](https://react.dev/learn/react-compiler/installation).
+Messaging
 
-## Expanding the ESLint configuration
+Real-time private and group chats with Socket.io
+Typing indicators, online status and read receipts (✓ / ✓✓)
+Replies, emoji reactions, edit and delete, starred messages
+Photos and voice notes, with a full-screen image viewer
+Pinned chats, unread counts, search inside a chat
+Select several chats to mark as read, pin or delete
 
-If you are developing a production application, we recommend using TypeScript with type-aware lint rules enabled. Check out the [TS template](https://github.com/vitejs/vite/tree/main/packages/create-vite/template-react-ts) for information on how to integrate TypeScript and [`typescript-eslint`](https://typescript-eslint.io) in your project.
+Calls
+
+One-to-one voice and video calls with WebRTC
+Screen sharing, camera switch, mute, and a draggable mini call window
+Calls survive the app being minimized or the network switching (auto-reconnect)
+Call history with missed / completed / declined calls
+
+Social
+
+24-hour stories (text or photo) with a view list
+Friend requests and a friends list
+Custom chat wallpapers, accent colours, light and dark themes
+
+Admin dashboard (admins only)
+
+Live platform stats: users, messages, calls, activity charts and a usage heatmap
+User management: search, filter, ban / unban, make admin, with an audit log
+
+Mobile
+
+Installable PWA: add it to your home screen and it opens like a native app
+Phone-first layout: long-press a message for actions, WhatsApp-style ⋮ menu
