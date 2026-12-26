@@ -4,9 +4,8 @@ Real-time chat, voice and video calling — in the browser and on your phone.
 
 
 
-##✨ Features
-
-  ###Messaging
+**##✨ Features **
+**  ###Messaging **
 
   Real-time private and group chats with Socket.io
   Typing indicators, online status and read receipts (✓ / ✓✓)
@@ -35,8 +34,7 @@ Real-time chat, voice and video calling — in the browser and on your phone.
 
   <img width="959" height="560" alt="image" src="https://github.com/user-attachments/assets/c2579d70-39be-4ebf-a562-33e89ba3db92" />
 
-  ###Calls
-  
+**  ###Calls **  
   One-to-one voice and video calls with WebRTC
   Screen sharing, camera switch, mute, and a draggable mini call window
   Calls survive the app being minimized or the network switching (auto-reconnect)
@@ -48,8 +46,7 @@ Real-time chat, voice and video calling — in the browser and on your phone.
 
   <img width="959" height="566" alt="image" src="https://github.com/user-attachments/assets/b75f1b4c-4ade-40fa-9481-858d4e38c80b" />
 
-  ###Social
-  
+**  ###Social **  
   24-hour stories (text or photo) with a view list
   Friend requests and a friends list
   Custom chat wallpapers, accent colours, light and dark themes
@@ -65,8 +62,7 @@ Real-time chat, voice and video calling — in the browser and on your phone.
   <img width="953" height="562" alt="Screenshot 2026-12-26 135502" src="https://github.com/user-attachments/assets/6ec1a135-e769-407a-b9e8-9c79e07ba943" />
 
 
-  ###Mobile
-  
+**  ###Mobile **  
   Installable PWA: add it to your home screen and it opens like a native app
   Phone-first layout: long-press a message for actions, WhatsApp-style ⋮ menu
 
